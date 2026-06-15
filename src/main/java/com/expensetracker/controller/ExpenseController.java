@@ -153,6 +153,74 @@ public class ExpenseController {
         }
     }
 
+    @PutMapping("/update/{id}")
+    public ResponseEntity<?> updateExpense(
+            @PathVariable Long id,
+            @RequestHeader(value = "Authorization", required = false) String token,
+            @RequestBody Expense updatedExpense) {
+
+        try {
+
+            if (token == null || token.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body("Token Missing");
+            }
+
+            String actualToken = token.replace("Bearer ", "");
+
+            String email = jwtUtil.extractEmail(actualToken);
+
+            List<String> roles = jwtUtil.extractRoles(actualToken);
+
+            Optional<Expense> expenseOpt =
+                    expenseRepository.findById(id);
+
+            if (expenseOpt.isEmpty()) {
+
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body("Expense not found");
+            }
+
+            Expense expense = expenseOpt.get();
+
+            if (!roles.contains("ROLE_ADMIN")
+                    && !expense.getUser().getEmail().equals(email)) {
+
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("Access Denied");
+            }
+
+            if (updatedExpense.getExpenseName() != null) {
+                expense.setExpenseName(updatedExpense.getExpenseName());
+            }
+
+            if (updatedExpense.getDescription() != null) {
+                expense.setDescription(updatedExpense.getDescription());
+            }
+
+            if (updatedExpense.getAmount() != null) {
+                expense.setAmount(updatedExpense.getAmount());
+            }
+
+            if (updatedExpense.getCategory() != null) {
+                expense.setCategory(updatedExpense.getCategory());
+            }
+
+            if (updatedExpense.getDate() != null) {
+                expense.setDate(updatedExpense.getDate());
+            }
+
+            Expense saved = expenseRepository.save(expense);
+
+            return ResponseEntity.ok(toMap(saved));
+
+        } catch (Exception e) {
+
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error : " + e.getMessage());
+        }
+    }
+
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<?> deleteExpense(
             @PathVariable Long id,
